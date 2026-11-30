@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: #f0f0f0;
+        }
+
+        .calculator {
+            background: #060036;
+            border-radius: 10px;
+            padding: 20px;
+            width: 300px;
+        }
+
+        .display {
+            background: #073642;
+            color: #93a1a1;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 15px;
+            min-height: 70px;
+            text-align: right;
+            font-size: 28px;
+            font-weight: bold;
+            word-break: break-all;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+        }
+
+        .display .expression {
+            font-size: 16px;
+            color: #666666;
+            font-weight: normal;
+            min-height: 25px;
+        }
+
+        .display .result {
+            color: #839496;
+            font-size: 32px;
+            font-weight: bold;
+            min-height: 40px;
+        }
+
+        .display .error {
+            color: #ff0000;
+            font-size: 18px;
+        }
+
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        button {
+            padding: 18px;
+            font-size: 22px;
+            border: 2px solid #000000;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.1s ease;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        .number {
+            background: #ffffff;
+            color: #000000;
+        }
+
+        .number:hover {
+            background: #e0e0e0;
+        }
+
+        .operator {
+            background: #000000;
+            color: #ffffff;
+        }
+
+        .operator:hover {
+            background: #333333;
+        }
+
+        .equals {
+            background: #000000;
+            color: #ffffff;
+            grid-column: span 2;
+        }
+
+        .equals:hover {
+            background: #333333;
+        }
+
+        .clear {
+            background: #ff0000;
+            color: #ffffff;
+        }
+
+        .clear:hover {
+            background: #cc0000;
+        }
+
+        .delete {
+            background: #ffffff;
+            color: #000000;
+        }
+
+        .delete:hover {
+            background: #e0e0e0;
+        }
+    </style>
+</head>
+<body>
+    <div class="calculator">
+        <div class="display">
+            <div class="expression" id="expression"></div>
+            <div class="result" id="result">0</div>
+        </div>
+
+        <div class="buttons">
+            <button class="clear" onclick="clearAll()">C</button>
+            <button class="delete" onclick="deleteLast()">⌫</button>
+            <button class="operator" onclick="appendOperator('/')">/</button>
+            <button class="operator" onclick="appendOperator('*')">*</button>
+            
+            <button class="number" onclick="appendNumber('7')">7</button>
+            <button class="number" onclick="appendNumber('8')">8</button>
+            <button class="number" onclick="appendNumber('9')">9</button>
+            <button class="operator" onclick="appendOperator('-')">-</button>
+            
+            <button class="number" onclick="appendNumber('4')">4</button>
+            <button class="number" onclick="appendNumber('5')">5</button>
+            <button class="number" onclick="appendNumber('6')">6</button>
+            <button class="operator" onclick="appendOperator('+')">+</button>
+            
+            <button class="number" onclick="appendNumber('1')">1</button>
+            <button class="number" onclick="appendNumber('2')">2</button>
+            <button class="number" onclick="appendNumber('3')">3</button>
+            <button class="equals" onclick="calculate()">=</button>
+            
+            <button class="number" onclick="appendNumber('0')">0</button>
+            <button class="number" onclick="appendNumber('.')">.</button>
+            <button class="number" onclick="appendNumber('00')">00</button>
+        </div>
+    </div>
+
+    <script>
+        let currentInput = '';
+        let previousInput = '';
+        let operator = '';
+        let result = null;
+
+        function appendNumber(num) {
+            if (num === '.' && currentInput.includes('.')) return;
+            if (currentInput === '0' && num !== '.') {
+                currentInput = num;
+            } else {
+                currentInput += num;
+            }
+            updateDisplay();
+        }
+
+        function appendOperator(op) {
+            if (result !== null && currentInput === '' && previousInput === '') {
+                previousInput = result.toString();
+                result = null;
+            }
+
+            if (currentInput === '' && previousInput === '' && result === null) return;
+
+            if (currentInput !== '') {
+                if (previousInput !== '' && operator !== '') {
+                    const calcResult = performCalculation();
+                    if (typeof calcResult === 'string') {
+                        showError(calcResult);
+                        return;
+                    }
+                    previousInput = calcResult.toString();
+                    currentInput = '';
+                } else {
+                    previousInput = currentInput;
+                    currentInput = '';
+                }
+            } else if (result !== null && currentInput === '' && previousInput === '') {
+                previousInput = result.toString();
+                result = null;
+            }
+
+            operator = op;
+            updateDisplay();
+        }
+
+        function calculate() {
+            if (currentInput === '' && previousInput === '' && result === null) return;
+            if (result !== null && currentInput === '' && operator !== '') {
+                const calcResult = performCalculation();
+                if (typeof calcResult === 'string') {
+                    showError(calcResult);
+                    return;
+                }
+                displayResult(calcResult);
+                return;
+            }
+
+            const calcResult = performCalculation();
+            if (typeof calcResult === 'string') {
+                showError(calcResult);
+                return;
+            }
+            displayResult(calcResult);
+        }
+
+        function performCalculation() {
+            let a, b;
+            
+            if (result !== null && currentInput !== '') {
+                a = result;
+                b = parseFloat(currentInput);
+            } else if (result !== null && currentInput === '') {
+                a = result;
+                b = result;
+            } else {
+                a = parseFloat(previousInput);
+                b = parseFloat(currentInput);
+            }
+
+            if (isNaN(a) || isNaN(b)) {
+                return 'Ошибка: введите числа';
+            }
+
+            return calculateMath(a, b, operator);
+        }
+
+        function calculateMath(a, b, op) {
+            let result;
+
+            if (op === '+') {
+                result = a + b;
+            } else if (op === '-') {
+                result = a - b;
+            } else if (op === '*') {
+                result = a * b;
+            } else if (op === '/') {
+                if (b === 0) {
+                    return 'Ошибка: на ноль делить нельзя';
+                }
+                result = a / b;
+            } else {
+                return 'Ошибка: неизвестный оператор';
+            }
+
+            return result;
+        }
+
+        function displayResult(value) {
+            let expressionStr = '';
+            if (result !== null && currentInput !== '') {
+                expressionStr = result + ' ' + operator + ' ' + currentInput;
+            } else if (result !== null && currentInput === '') {
+                expressionStr = result + ' ' + operator + ' ' + result;
+            } else {
+                expressionStr = previousInput + ' ' + operator + ' ' + currentInput;
+            }
+            
+            document.getElementById('expression').textContent = expressionStr + ' =';
+            document.getElementById('result').className = 'result';
+            document.getElementById('result').textContent = value;
+            
+            result = value;
+            previousInput = '';
+            currentInput = '';
+            operator = '';
+        }
+
+        function updateDisplay() {
+            let expr = '';
+            
+            if (result !== null && operator === '' && currentInput === '' && previousInput === '') {
+                document.getElementById('result').textContent = result;
+                document.getElementById('expression').textContent = '';
+                return;
+            }
+            
+            if (result !== null) {
+                expr += result + ' ' + operator + ' ';
+            } else if (previousInput) {
+                expr += previousInput + ' ' + operator + ' ';
+            }
+            
+            document.getElementById('expression').textContent = expr;
+            
+            let resultText = currentInput || '0';
+            document.getElementById('result').textContent = resultText;
+            document.getElementById('result').className = 'result';
+        }
+
+        function showError(message) {
+            document.getElementById('result').className = 'error';
+            document.getElementById('result').textContent = message;
+            setTimeout(() => {
+                if (currentInput === '' && previousInput === '' && result === null) {
+                    document.getElementById('result').className = 'result';
+                    document.getElementById('result').textContent = '0';
+                    document.getElementById('expression').textContent = '';
+                }
+            }, 2000);
+        }
+
+        function clearAll() {
+            currentInput = '';
+            previousInput = '';
+            operator = '';
+            result = null;
+            document.getElementById('expression').textContent = '';
+            document.getElementById('result').className = 'result';
+            document.getElementById('result').textContent = '0';
+        }
+
+        function deleteLast() {
+            if (currentInput.length > 0) {
+                currentInput = currentInput.slice(0, -1);
+                updateDisplay();
+            }
+        }
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key >= '0' && event.key <= '9') {
+                appendNumber(event.key);
+            } else if (event.key === '.') {
+                appendNumber('.');
+            } else if (event.key === '+') {
+                appendOperator('+');
+            } else if (event.key === '-') {
+                appendOperator('-');
+            } else if (event.key === '*') {
+                appendOperator('*');
+            } else if (event.key === '/') {
+                appendOperator('/');
+            } else if (event.key === 'Enter' || event.key === '=') {
+                calculate();
+            } else if (event.key === 'Backspace') {
+                deleteLast();
+            } else if (event.key === 'Escape' || event.key === 'c' || event.key === 'C') {
+                clearAll();
+            }
+        });
+    </script>
+</body>
+</html>
